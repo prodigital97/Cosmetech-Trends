@@ -1,0 +1,61 @@
+# Cosmetech Agent — daily blog loop
+# Researches market news per site category, logs topics to Google Sheets,
+# writes Cosmetech articles with AI thumbnails, and publishes to Sanity.
+#
+# ── CHANGE THE SCHEDULE HERE ─────────────────────────────────────────
+# The cron below is in UTC. Examples:
+#   "0 3 * * *"    → daily at 03:00 UTC (= 8:30 AM IST)   ← current
+#   "30 1 * * *"   → daily at 7:00 AM IST
+#   "0 3 * * 1,4"  → Mondays & Thursdays only
+# You can also run it any time from GitHub → Actions → this workflow →
+# "Run workflow".
+name: Daily blog agent
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (no sheet/Sanity/social writes; artifacts only)"
+        type: boolean
+        default: false
+
+jobs:
+  blog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - name: Run blog pipeline
+        run: npm run blog
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          SANITY_PROJECT_ID: upki2e2x
+          SANITY_DATASET: production
+          SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
+          SANITY_POST_TYPE: ${{ vars.SANITY_POST_TYPE || 'post' }}
+          SITE_BASE: https://cosmetech.co.in
+          POST_PATH: ${{ vars.POST_PATH || '/blog/' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          IMAGE_PROVIDER: ${{ vars.IMAGE_PROVIDER || 'gemini' }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          MAX_POSTS_PER_RUN: ${{ vars.MAX_POSTS_PER_RUN || '3' }}
+          NEWS_PER_CATEGORY: ${{ vars.NEWS_PER_CATEGORY || '5' }}
+      - name: Upload dry-run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blog-output
+          path: agent/out/
+          if-no-files-found: ignore

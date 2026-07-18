@@ -1,0 +1,66 @@
+# Cosmetech Agent — social promotion loop
+# Every ~4-6 hours: picks the least-promoted recent article, generates a
+# caption + carousel/image/video, and posts to Instagram/Facebook (or
+# dry-runs to downloadable artifacts until Meta credentials are set).
+#
+# ── CHANGE THE SCHEDULE HERE ─────────────────────────────────────────
+# The cron below is in UTC. Examples:
+#   "0 */5 * * *"       → every 5 hours          ← current (your 4-6h window)
+#   "0 */4 * * *"       → every 4 hours
+#   "0 */6 * * *"       → every 6 hours
+#   "0 4,10,16 * * *"   → 3 fixed times a day
+name: Social media agent
+
+on:
+  schedule:
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (generate assets only, don't post)"
+        type: boolean
+        default: false
+
+jobs:
+  social:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - name: Run social pipeline
+        run: npm run social
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          SANITY_PROJECT_ID: upki2e2x
+          SANITY_DATASET: production
+          SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
+          SANITY_POST_TYPE: ${{ vars.SANITY_POST_TYPE || 'post' }}
+          SITE_BASE: https://cosmetech.co.in
+          POST_PATH: ${{ vars.POST_PATH || '/blog/' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          IMAGE_PROVIDER: ${{ vars.IMAGE_PROVIDER || 'gemini' }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          # Social posting: stays in safe "dry" mode until you set
+          # SOCIAL_MODE=meta in repo Variables and add the secrets below.
+          SOCIAL_MODE: ${{ vars.SOCIAL_MODE || 'dry' }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          SOCIAL_FORMATS: ${{ vars.SOCIAL_FORMATS || 'carousel,image,video' }}
+      - name: Upload generated assets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-output
+          path: agent/out/
+          if-no-files-found: ignore

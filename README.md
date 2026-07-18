@@ -2,6 +2,10 @@
 
 An **Inshorts-style web app** for [cosmetech.co.in](https://cosmetech.co.in).
 
+> 🔁 This repo also contains the **Cosmetech Agent** — an autonomous loop that
+> researches market news, writes and publishes blog posts with AI thumbnails,
+> and promotes them on social media on a schedule. See [`agent/README.md`](agent/README.md).
+
 Every time you publish a post in Sanity, it appears here automatically as a
 swipeable card with an **AI-generated short summary**. Readers swipe through
 the briefs and tap **"Read full story"** to jump to the full article on your
